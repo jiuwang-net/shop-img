@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>标注组件测试</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { padding: 20px; background: #f5f5f5; }
+    .container { max-width: 700px; margin: 0 auto; }
+    h1 { margin-bottom: 20px; color: #333; }
+    .upload-area { 
+      background: #fff; 
+      padding: 20px; 
+      border-radius: 8px; 
+      margin-bottom: 20px;
+      border: 2px dashed #ddd;
+      text-align: center;
+      cursor: pointer;
+    }
+    .upload-area:hover { border-color: #4A7BFF; }
+    canvas { border: 1px solid #ddd; border-radius: 8px; display: block; margin: 20px auto; max-width: 100%; }
+    .loading { color: #999; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>标注组件测试</h1>
+    
+    <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+      <p>📤 点击上传图片</p>
+      <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="loadImage(event)">
+    </div>
+    
+    <div id="status">请上传图片开始测试</div>
+    
+    <canvas id="myCanvas"></canvas>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('myCanvas');
+    const ctx = canvas.getContext('2d');
+    let imageObj = null;
+    let box = { x: 0, y: 0, width: 0, height: 0 };
+    
+    function loadImage(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          imageObj = img;
+          initCanvas();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+    
+    function initCanvas() {
+      const maxWidth = 600;
+      const scale = maxWidth / imageObj.width;
+      const height = imageObj.height * scale;
+      
+      canvas.width = maxWidth;
+      canvas.height = height;
+      
+      // 初始化标注框
+      box = {
+        x: maxWidth * 0.1,
+        y: height * 0.2,
+        width: maxWidth * 0.8,
+        height: height * 0.3
+      };
+      
+      draw();
+      
+      document.getElementById('status').innerHTML = 
+        '✅ 图片加载成功！尺寸：' + imageObj.width + 'x' + imageObj.height +
+        '<br>标注框：x=' + Math.round(box.x) + ', y=' + Math.round(box.y) + 
+        ', w=' + Math.round(box.width) + ', h=' + Math.round(box.height);
+    }
+    
+    function draw() {
+      if (!ctx || !imageObj) return;
+      
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(imageObj, 0, 0, canvas.width, canvas.height);
+      
+      // 绘制遮罩
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+      ctx.beginPath();
+      ctx.rect(0, 0, canvas.width, canvas.height);
+      ctx.rect(box.x, box.y, box.width, box.height);
+      ctx.fill('evenodd');
+      
+      // 绘制标注框
+      ctx.strokeStyle = '#ff0000';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(box.x, box.y, box.width, box.height);
+    }
+    
+    // 鼠标事件
+    let isDragging = false;
+    let dragOffset = { x: 0, y: 0 };
+    
+    canvas.addEventListener('mousedown', function(e) {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      
+      if (x >= box.x && x <= box.x + box.width &&
+          y >= box.y && y <= box.y + box.height) {
+        isDragging = true;
+        dragOffset = { x: x - box.x, y: y - box.y };
+      }
+    });
+    
+    canvas.addEventListener('mousemove', function(e) {
+      if (!isDragging) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      
+      box.x = x - dragOffset.x;
+      box.y = y - dragOffset.y;
+      draw();
+    });
+    
+    canvas.addEventListener('mouseup', function() {
+      isDragging = false;
+    });
+  </script>
+</body>
+</html>
